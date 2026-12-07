@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>¿Abandonará el cliente?</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f2f4f8; margin: 0; padding: 24px; color: #1f2937; }
+    .tarjeta { max-width: 460px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 12px;
+               box-shadow: 0 2px 10px rgba(0,0,0,.1); }
+    h1 { font-size: 22px; margin-top: 0; }
+    label { display: block; margin-top: 12px; font-size: 14px; font-weight: bold; }
+    input, select { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box;
+                    border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15px; }
+    button { width: 100%; margin-top: 20px; padding: 12px; font-size: 16px; color: #fff;
+             background: #2563eb; border: 0; border-radius: 8px; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    #resultado { margin-top: 20px; padding: 16px; border-radius: 8px; display: none; font-size: 16px; }
+    .riesgo { background: #fee2e2; color: #991b1b; }
+    .fiel { background: #dcfce7; color: #166534; }
+    .error { background: #fef9c3; color: #854d0e; }
+  </style>
+</head>
+<body>
+  <div class="tarjeta">
+    <h1>¿Abandonará el cliente de Online Retail?</h1>
+
+    <form id="formulario">
+      <label>Recencia (días desde la última compra)
+        <input type="number" name="recencia_dias" value="180" min="0" step="any" required></label>
+      <label>Frecuencia (cantidad de pedidos)
+        <input type="number" name="frecuencia" value="1" min="1" required></label>
+      <label>Gasto total (£)
+        <input type="number" name="gasto_total" value="120" min="0" step="any" required></label>
+      <label>Unidades totales compradas
+        <input type="number" name="unidades" value="20" min="1" required></label>
+      <label>Productos distintos comprados
+        <input type="number" name="productos_distintos" value="4" min="1" required></label>
+      <label>Ticket promedio (£)
+        <input type="number" name="ticket_promedio" value="120" min="0" step="any" required></label>
+      <label>Antigüedad (días desde la primera compra)
+        <input type="number" name="antiguedad_dias" value="180" min="0" step="any" required></label>
+      <label>Cancelaciones realizadas
+        <input type="number" name="cancelaciones" value="1" min="0" required></label>
+      <label>¿Es cliente del Reino Unido?
+        <select name="es_uk">
+          <option value="Si">Sí</option>
+          <option value="No">No</option>
+        </select></label>
+
+      <button type="submit">Predecir</button>
+    </form>
+
+    <div id="resultado"></div>
+  </div>
+
+  <script>
+    const formulario = document.getElementById("formulario");
+    const resultado = document.getElementById("resultado");
+
+    // Estos 8 campos son numeros; el resto (es_uk) es texto
+    const CAMPOS_NUMERICOS = [
+      "recencia_dias", "frecuencia", "gasto_total", "unidades",
+      "productos_distintos", "ticket_promedio", "antiguedad_dias", "cancelaciones"
+    ];
+
+    function mostrar(clase, html) {
+      resultado.className = clase;
+      resultado.innerHTML = html;
+      resultado.style.display = "block";
+    }
+
+    formulario.addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+
+      // 1. Leer el formulario y armar el JSON
+      const datos = Object.fromEntries(new FormData(formulario));
+      CAMPOS_NUMERICOS.forEach((campo) => { datos[campo] = Number(datos[campo]); });
+
+      try {
+        // 2. Enviar el JSON a la API
+        const respuesta = await fetch("/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(datos),
+        });
+        const json = await respuesta.json();
+
+        // 3. Mostrar el resultado
+        if (!respuesta.ok) {
+          const detalle = Array.isArray(json.detail)
+            ? json.detail.map((e) => e.loc.join(".") + ": " + e.msg).join("<br>")
+            : json.detail;
+          mostrar("error", "<b>Revisa los datos</b><br>" + detalle);
+          return;
+        }
+        const porcentaje = (json.probabilidad * 100).toFixed(1);
+        if (json.abandona) {
+          mostrar("riesgo", "<b>Riesgo ALTO de abandono</b><br>Probabilidad: " + porcentaje + " %");
+        } else {
+          mostrar("fiel", "<b>Cliente fiel</b><br>Probabilidad de abandono: " + porcentaje + " %");
+        }
+      } catch (error) {
+        mostrar("error", "No se pudo conectar con la API. ¿Está encendida?");
+      }
+    });
+  </script>
+</body>
+</html>

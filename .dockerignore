@@ -1,0 +1,7 @@
+```text
+.venv/
+**/__pycache__/
+.git/
+backend/models/
+README.md
+```
